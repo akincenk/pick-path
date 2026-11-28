@@ -41,3 +41,18 @@ def test_other_column_and_bom(tmp_path, small):
     path = tmp_path / "p.csv"
     path.write_bytes("﻿bin\nA03-10\n".encode())
     assert load_picks(path, small, column="bin")[0].aisle == 3
+
+
+def test_blank_rows_are_skipped(tmp_path, small):
+    path = tmp_path / "p.csv"
+    path.write_text("order,location,sku\nSO-1,A01-01,X\n,,\n , ,\nSO-2,A02-03,Y\n,,,\n")
+    picks = load_picks(path, small)
+    assert [(p.location, p.line) for p in picks] == [("A01-01", 2), ("A02-03", 5)]
+
+
+def test_row_without_location_is_still_an_error(tmp_path, small):
+    path = tmp_path / "p.csv"
+    path.write_text("order,location,sku\nSO-1,A01-01,X\nSO-2,,Y\n,,\n")
+    with pytest.raises(PickListError) as info:
+        load_picks(path, small)
+    assert info.value.errors == ["line 3: empty location"]
