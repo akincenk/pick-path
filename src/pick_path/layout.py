@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import tomllib
 from dataclasses import dataclass, fields
@@ -23,6 +24,9 @@ class Layout:
     next one ``aisle_spacing`` metres to the right. Bays are numbered from 1 at the front. The front
     cross aisle is at y = 0 and the back cross aisle at y = ``aisle_length``. The depot, where every
     route starts and ends, sits on the front cross aisle at x = ``depot_x``.
+
+    ``walk_speed`` (metres per second), ``seconds_per_line`` and ``seconds_per_unit`` turn a route
+    into a time estimate. Without ``walk_speed`` no time is estimated.
     """
 
     aisles: int
@@ -31,6 +35,9 @@ class Layout:
     aisle_spacing: float = 3.0
     depot_x: float = 0.0
     location_pattern: str = DEFAULT_PATTERN
+    walk_speed: float | None = None
+    seconds_per_line: float = 0.0
+    seconds_per_unit: float = 0.0
 
     def __post_init__(self) -> None:
         if self.aisles < 1 or self.bays_per_aisle < 1:
@@ -39,6 +46,12 @@ class Layout:
             raise LayoutError("bay_length and aisle_spacing must be greater than 0")
         if not 0 <= self.depot_x <= self.aisle_x(self.aisles):
             raise LayoutError(f"depot_x must be between 0 and {self.aisle_x(self.aisles)} (the last aisle)")
+        if self.walk_speed is not None and not (math.isfinite(self.walk_speed) and self.walk_speed > 0):
+            raise LayoutError("walk_speed must be greater than 0 (metres per second)")
+        if not all(math.isfinite(s) and s >= 0 for s in (self.seconds_per_line, self.seconds_per_unit)):
+            raise LayoutError("seconds_per_line and seconds_per_unit must be 0 or more")
+        if self.walk_speed is None and (self.seconds_per_line or self.seconds_per_unit):
+            raise LayoutError("set walk_speed to estimate time (seconds_per_line or seconds_per_unit is set)")
         try:
             compiled = re.compile(self.location_pattern)
         except re.error as exc:
@@ -71,7 +84,7 @@ class Layout:
 
 
 _INT_FIELDS = {"aisles", "bays_per_aisle"}
-_FLOAT_FIELDS = {"bay_length", "aisle_spacing", "depot_x"}
+_FLOAT_FIELDS = {"bay_length", "aisle_spacing", "depot_x", "walk_speed", "seconds_per_line", "seconds_per_unit"}
 
 
 def load_layout(path: str | Path) -> Layout:

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import dataclasses
 import sys
 
 from . import STRATEGIES
-from .layout import LayoutError, load_layout
+from .layout import Layout, LayoutError, load_layout
 from .picks import PickListError, load_picks
 from .routing import Route, RouteError
+from .timing import estimate
 
 DESCRIPTIONS = {
     "s-shape": "walk through every aisle with a pick",
@@ -24,7 +26,20 @@ DESCRIPTIONS = {
 
 def _load(args: argparse.Namespace):
     layout = load_layout(args.layout)
+    timing = {
+        "walk_speed": args.walk_speed,
+        "seconds_per_line": args.line_seconds,
+        "seconds_per_unit": args.unit_seconds,
+    }
+    layout = dataclasses.replace(layout, **{k: v for k, v in timing.items() if v is not None})
     return layout, load_picks(args.picks, layout, args.column)
+
+
+def _summary(route: Route, layout: Layout, qty_column: str) -> str:
+    est = estimate(route, layout, qty_column)
+    return f"{route.strategy}: {route.distance:.1f} m for {len(route.picks)} picks" + (
+        f", {est.describe()}" if est else ""
+    )
 
 
 def _write_route(route: Route, out) -> None:
@@ -36,7 +51,7 @@ def _write_route(route: Route, out) -> None:
         writer.writerow([step, pick.location, f"{walked:.1f}", *(pick.row.get(k, "") for k in extra)])
 
 
-def _print_route(route: Route) -> None:
+def _print_route(route: Route, summary: str) -> None:
     visits = route.visits()
     extra = [k for k in visits[0][0].row if k != "location"]
     header = ["#", "location", "walked m", *extra]
@@ -44,38 +59,42 @@ def _print_route(route: Route) -> None:
     widths = [max(len(r[c]) for r in [header, *rows]) for c in range(len(header))]
     for r in [header, *rows]:
         print("  ".join(cell.ljust(w) for cell, w in zip(r, widths, strict=True)).rstrip())
-    print(f"\n{route.strategy}: {route.distance:.1f} m for {len(visits)} picks, back at the depot")
+    print(f"\n{summary}, back at the depot")
 
 
 def cmd_route(args: argparse.Namespace) -> int:
     layout, picks = _load(args)
     route = STRATEGIES[args.strategy](layout, picks)
+    summary = _summary(route, layout, args.qty_column)
     if args.output:
         with open(args.output, "w", newline="", encoding="utf-8") as fh:
             _write_route(route, fh)
-        print(f"{route.strategy}: {route.distance:.1f} m for {len(route.picks)} picks, written to {args.output}")
+        print(f"{summary}, written to {args.output}")
     else:
-        _print_route(route)
+        _print_route(route, summary)
     return 0
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
     layout, picks = _load(args)
-    results: list[tuple[str, float | None, str]] = []
+    results: list[tuple[str, Route | None, str]] = []
     for name, strategy in STRATEGIES.items():
         try:
-            results.append((name, strategy(layout, picks).distance, ""))
+            results.append((name, strategy(layout, picks), ""))
         except RouteError as exc:
             results.append((name, None, str(exc)))
-    best = min(d for _, d, _ in results if d is not None)
+    best = min(r.distance for _, r, _ in results if r is not None)
+    timed = layout.walk_speed is not None
     print(f"{len(picks)} picks\n")
-    print(f"{'strategy':<12}  {'metres':>8}  {'vs best':>7}")
-    for name, dist, note in results:
-        if dist is None:
-            print(f"{name:<12}  {'-':>8}  {'':>7}  skipped: {note}")
-        else:
-            extra = f"+{(dist / best - 1) * 100:.0f}%" if dist > best + 1e-9 else "best"
-            print(f"{name:<12}  {dist:>8.1f}  {extra:>7}")
+    print(f"{'strategy':<12}  {'metres':>8}  {'vs best':>7}" + (f"  {'minutes':>7}" if timed else ""))
+    for name, route, note in results:
+        if route is None:
+            print(f"{name:<12}  {'-':>8}  {'':>7}" + (f"  {'':>7}" if timed else "") + f"  skipped: {note}")
+            continue
+        dist = route.distance
+        extra = f"+{(dist / best - 1) * 100:.0f}%" if dist > best + 1e-9 else "best"
+        est = estimate(route, layout, args.qty_column)
+        print(f"{name:<12}  {dist:>8.1f}  {extra:>7}" + (f"  {est.seconds / 60:>7.1f}" if est else ""))
     return 0
 
 
@@ -93,6 +112,11 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("picks", help="CSV pick list with a header row")
         p.add_argument("--layout", required=True, help="warehouse layout TOML file")
         p.add_argument("--column", default="location", help="CSV column with the location code")
+        t = p.add_argument_group("time estimate (overrides the layout file)")
+        t.add_argument("--walk-speed", type=float, metavar="M_PER_S", help="walking speed in metres per second")
+        t.add_argument("--line-seconds", type=float, metavar="S", help="seconds per pick line")
+        t.add_argument("--unit-seconds", type=float, metavar="S", help="seconds per unit picked")
+        t.add_argument("--qty-column", default="qty", help="CSV column with the quantity (default: qty)")
 
     route = sub.add_parser("route", help="print the picking route for one strategy")
     with_inputs(route)

@@ -2,6 +2,8 @@
 
 Planned work after the first version, roughly in order. Estimates are for one person and include tests and docs. Each item has a GitHub issue. Total: about 31 hours.
 
+Done: #5 time estimate.
+
 ## 1. Optimal routes for any list size (6 h)
 
 `exact` stops at 12 locations. For a single-block warehouse there is a polynomial-time optimal method (Ratliff and Rosenthal, 1983) that walks the aisles left to right and keeps a small table of connectivity states. Implement it as `optimal`, check it against `exact` on random lists up to 12 locations, and use it as the baseline in `compare` for larger lists.
@@ -18,7 +20,7 @@ Many warehouses have one or more cross aisles part way down the racks. Extend `L
 
 Pick several small orders in one trip. Read an `order` column, a cart capacity (orders or units per trip) and build batches with a seed rule and the savings method, then route each batch. Report trips and total metres against picking order by order.
 
-## 5. Time estimate (1.5 h)
+## 5. Time estimate (1.5 h), done
 
 Turn metres into minutes: walking speed, a fixed time per pick line and per unit, set in the layout file or on the command line. Show both in `route` and `compare`.
 
