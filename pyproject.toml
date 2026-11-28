@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pick-path"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Order picking routes for a warehouse with parallel aisles: S-shape, return, midpoint, largest gap, 2-opt and exact."
 readme = "README.md"
 license = "MIT"
