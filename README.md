@@ -63,7 +63,7 @@ two-opt          126.0     best
 exact            126.0     best
 ```
 
-The pick list needs a header row and a `location` column (`--column` for another name). Every other column is passed through to the output, so order numbers, SKUs and quantities stay with each line:
+The pick list needs a header row and a `location` column (`--column` for another name). Rows where every cell is empty (`,,,` at the end of a spreadsheet export) are skipped; a row with other values but no location is an error. Every other column is passed through to the output, so order numbers, SKUs and quantities stay with each line:
 
 ```csv
 order,location,sku,qty

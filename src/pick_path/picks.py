@@ -41,7 +41,10 @@ def make_pick(layout: Layout, location: str, line: int = 0, row: dict[str, str] 
 
 
 def load_picks(path: str | Path, layout: Layout, column: str = "location") -> list[Pick]:
-    """Read picks from a CSV file with a header row. Every bad line is reported, not just the first."""
+    """Read picks from a CSV file with a header row. Every bad line is reported, not just the first.
+
+    Rows where every cell is empty are skipped.
+    """
     with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         if reader.fieldnames is None:
@@ -52,6 +55,10 @@ def load_picks(path: str | Path, layout: Layout, column: str = "location") -> li
         errors: list[str] = []
         for row in reader:
             line = reader.line_num
+            # cells past the header come back as a list under the key None
+            cells = [c for v in row.values() for c in (v if isinstance(v, list) else [v or ""])]
+            if not any(c.strip() for c in cells):  # spreadsheet exports often end with rows like ",,,"
+                continue
             location = (row.get(column) or "").strip()
             if not location:
                 errors.append(f"line {line}: empty {column}")
