@@ -13,7 +13,7 @@ Small and mid-size warehouses and stockrooms that pick from shelving or racking 
 
 - Reads a layout (number of aisles, bays per aisle, bay length, aisle spacing, depot position) from a small TOML file.
 - Reads a pick list from CSV. Location codes like `A03-12` (aisle 3, bay 12) by default; the format is a regular expression in the layout file. Every bad line is reported with its line number.
-- Builds a route with one of seven strategies and prints it in walking order with the distance walked so far, or writes it as CSV.
+- Builds a route with one of eight strategies and prints it in walking order with the distance walked so far, or writes it as CSV.
 - Compares all strategies on one pick list.
 - Turns metres into minutes when you give a walking speed and, optionally, a time per pick line and per unit.
 
@@ -26,8 +26,9 @@ Small and mid-size warehouses and stockrooms that pick from shelving or racking 
 | `nearest` | always walk to the closest location not yet visited |
 | `two-opt` | `nearest`, then improved by reversing parts of the route while it gets shorter |
 | `exact` | the shortest possible route (Held-Karp), for up to 12 distinct locations |
+| `optimal` | the shortest possible route for any list size (Ratliff and Rosenthal) |
 
-The first four are rules a picker can follow on paper. The last three are computed orders that a handheld or a sorted pick list would give them.
+The first four are rules a picker can follow on paper. The last four are computed orders that a handheld or a sorted pick list would give them. `exact` and `optimal` give the same distance; `exact` stays as an independent check for short lists.
 
 ## Install
 
@@ -62,6 +63,7 @@ largest-gap      127.2      +1%
 nearest          132.0      +5%
 two-opt          126.0     best
 exact            126.0     best
+optimal          126.0     best
 ```
 
 The pick list needs a header row and a `location` column (`--column` for another name). Rows where every cell is empty (`,,,` at the end of a spreadsheet export) are skipped; a row with other values but no location is an error. Every other column is passed through to the output, so order numbers, SKUs and quantities stay with each line:
@@ -107,8 +109,9 @@ return           945.4     +32%     31.8
 midpoint         878.8     +23%     30.7
 largest-gap      807.4     +13%     29.5
 nearest          774.2      +8%     29.0
-two-opt          716.6     best     28.0
+two-opt          716.6      +1%     28.0
 exact                -                    skipped: exact needs 12 or fewer distinct locations, this list has 40
+optimal          707.4     best     27.9
 ```
 
 ## How it works
@@ -119,6 +122,8 @@ The model is the standard single-block warehouse from the order-picking literatu
 - A pick location is the middle of its bay on the aisle centre line. Both sides of an aisle are reached from the centre line, so `-L` and `-R` do not change the distance.
 - The shortest walk between two locations in different aisles goes round the rack through the front or the back cross aisle, whichever is shorter.
 
+`optimal` uses the dynamic program of Ratliff and Rosenthal (1983). A route is a set of aisle and cross-aisle pieces, each walked once or twice. Going through the aisles from left to right, each aisle is walked in one of six ways (not at all, through once, through twice, in and out from the front, from the back, or from both ends leaving out the largest gap), and for each partial route the program only keeps what matters for the rest: whether the two corners of the current aisle have an odd or even number of pieces ending there and whether they are already joined. That is a few dozen states per aisle, so 1,000 picks on 60 aisles take well under a second. The walking order is then read off the chosen pieces.
+
 Code layout:
 
 | File | Role |
@@ -128,10 +133,11 @@ Code layout:
 | `src/pick_path/routing.py` | distance in the aisle network, `Route` and `Stop`, the walkability check |
 | `src/pick_path/heuristics.py` | S-shape, return, midpoint, largest gap |
 | `src/pick_path/tsp.py` | nearest neighbour, 2-opt, exact (Held-Karp) |
+| `src/pick_path/optimal.py` | optimal route for any list size (Ratliff and Rosenthal dynamic program) |
 | `src/pick_path/timing.py` | time estimate from distance, pick lines and units |
 | `src/pick_path/cli.py` | the `pick-path` command |
 
-Every strategy returns a `Route`: a list of stops from the depot back to the depot, including the corners where the picker turns into a cross aisle. The tests check every strategy on random layouts and pick lists for three things: the route only uses aisles and cross aisles, every pick is visited exactly once, and no route is shorter than the exact one. The exact solver itself is checked against brute force.
+Every strategy returns a `Route`: a list of stops from the depot back to the depot, including the corners where the picker turns into a cross aisle. The tests check every strategy on random layouts and pick lists for three things: the route only uses aisles and cross aisles, every pick is visited exactly once, and no route is shorter than the exact one. The exact solver itself is checked against brute force, and `optimal` against `exact` on random lists of up to 12 locations.
 
 Use as a library:
 
@@ -148,7 +154,7 @@ print(round(route.distance, 1), [p.location for p in route.picks])
 
 - One block: no middle cross aisles yet, and every aisle has the same length.
 - Pick time is a fixed time per line and per unit. Cart capacity and congestion are not modelled.
-- `exact` is limited to 12 distinct locations because its run time doubles with every extra location.
+- `exact` is limited to 12 distinct locations because its run time doubles with every extra location. `optimal` has no such limit but only works for this one-block model.
 
 These are the first items in [ROADMAP.md](ROADMAP.md).
 

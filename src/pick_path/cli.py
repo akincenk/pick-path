@@ -21,6 +21,7 @@ DESCRIPTIONS = {
     "nearest": "always go to the closest unvisited location",
     "two-opt": "nearest, then improved by 2-opt swaps",
     "exact": "shortest possible route (up to 12 locations)",
+    "optimal": "shortest possible route, any number of locations",
 }
 
 

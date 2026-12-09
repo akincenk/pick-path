@@ -2,9 +2,9 @@
 
 Planned work after the first version, roughly in order. Estimates are for one person and include tests and docs. Each item has a GitHub issue. Total: about 31 hours.
 
-Done: #5 time estimate.
+Done: #1 optimal routes, #5 time estimate.
 
-## 1. Optimal routes for any list size (6 h)
+## 1. Optimal routes for any list size (6 h), done
 
 `exact` stops at 12 locations. For a single-block warehouse there is a polynomial-time optimal method (Ratliff and Rosenthal, 1983) that walks the aisles left to right and keeps a small table of connectivity states. Implement it as `optimal`, check it against `exact` on random lists up to 12 locations, and use it as the baseline in `compare` for larger lists.
 
