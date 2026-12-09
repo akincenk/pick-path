@@ -95,4 +95,5 @@ def test_dc_example_runs(examples, capsys):
     args = ["compare", str(examples / "dc-picks.csv"), "--layout", str(examples / "dc-layout.toml")]
     assert main(args) == 0
     out = capsys.readouterr().out
-    assert out.startswith("40 picks") and "two-opt          716.6     best     28.0" in out
+    assert out.startswith("40 picks") and "two-opt          716.6      +1%     28.0" in out
+    assert "optimal          707.4     best     27.9" in out
