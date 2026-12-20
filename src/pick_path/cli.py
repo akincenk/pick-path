@@ -11,7 +11,7 @@ from . import STRATEGIES
 from .layout import Layout, LayoutError, load_layout
 from .picks import PickListError, load_picks
 from .routing import Route, RouteError
-from .timing import estimate
+from .timing import Estimate, estimate
 
 DESCRIPTIONS = {
     "s-shape": "walk through every aisle with a pick",
@@ -78,23 +78,25 @@ def cmd_route(args: argparse.Namespace) -> int:
 
 def cmd_compare(args: argparse.Namespace) -> int:
     layout, picks = _load(args)
-    results: list[tuple[str, Route | None, str]] = []
+    results: list[tuple[str, Route | None, str, Estimate | None]] = []
     for name, strategy in STRATEGIES.items():
         try:
-            results.append((name, strategy(layout, picks), ""))
+            route = strategy(layout, picks)
         except RouteError as exc:
-            results.append((name, None, str(exc)))
-    best = min(r.distance for _, r, _ in results if r is not None)
+            results.append((name, None, str(exc), None))
+            continue
+        # Estimate here, before anything is printed: a bad qty column must not leave half a table on stdout.
+        results.append((name, route, "", estimate(route, layout, args.qty_column)))
+    best = min(r.distance for _, r, _, _ in results if r is not None)
     timed = layout.walk_speed is not None
     print(f"{len(picks)} picks\n")
     print(f"{'strategy':<12}  {'metres':>8}  {'vs best':>7}" + (f"  {'minutes':>7}" if timed else ""))
-    for name, route, note in results:
+    for name, route, note, est in results:
         if route is None:
             print(f"{name:<12}  {'-':>8}  {'':>7}" + (f"  {'':>7}" if timed else "") + f"  skipped: {note}")
             continue
         dist = route.distance
         extra = f"+{(dist / best - 1) * 100:.0f}%" if dist > best + 1e-9 else "best"
-        est = estimate(route, layout, args.qty_column)
         print(f"{name:<12}  {dist:>8.1f}  {extra:>7}" + (f"  {est.seconds / 60:>7.1f}" if est else ""))
     return 0
 
