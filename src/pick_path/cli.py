@@ -36,9 +36,13 @@ def _load(args: argparse.Namespace):
     return layout, load_picks(args.picks, layout, args.column)
 
 
+def _picks(count: int) -> str:
+    return f"{count} pick" if count == 1 else f"{count} picks"
+
+
 def _summary(route: Route, layout: Layout, qty_column: str) -> str:
     est = estimate(route, layout, qty_column)
-    return f"{route.strategy}: {route.distance:.1f} m for {len(route.picks)} picks" + (
+    return f"{route.strategy}: {route.distance:.1f} m for {_picks(len(route.picks))}" + (
         f", {est.describe()}" if est else ""
     )
 
@@ -89,7 +93,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
         results.append((name, route, "", estimate(route, layout, args.qty_column)))
     best = min(r.distance for _, r, _, _ in results if r is not None)
     timed = layout.walk_speed is not None
-    print(f"{len(picks)} picks\n")
+    print(f"{_picks(len(picks))}\n")
     print(f"{'strategy':<12}  {'metres':>8}  {'vs best':>7}" + (f"  {'minutes':>7}" if timed else ""))
     for name, route, note, est in results:
         if route is None:

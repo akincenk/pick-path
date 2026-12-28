@@ -56,3 +56,34 @@ def test_row_without_location_is_still_an_error(tmp_path, small):
     with pytest.raises(PickListError) as info:
         load_picks(path, small)
     assert info.value.errors == ["line 3: empty location"]
+
+
+@pytest.mark.parametrize("sep", [";", "\t"])
+def test_other_separators(examples, tmp_path, sep):
+    from pick_path import load_layout
+
+    layout = load_layout(examples / "layout.toml")
+    path = tmp_path / "p.csv"
+    path.write_text((examples / "picks.csv").read_text().replace(",", sep))
+    assert load_picks(path, layout) == load_picks(examples / "picks.csv", layout)
+    assert load_picks(path, layout)[0].row["sku"] == "WIDGET-0042"
+
+
+def test_comma_file_with_semicolons_in_the_header(tmp_path, small):
+    path = tmp_path / "p.csv"
+    path.write_text("location,note;a;b\nA01-01,x;y\n")
+    assert load_picks(path, small)[0].row == {"location": "A01-01", "note;a;b": "x;y"}
+
+
+def test_missing_column_names_the_columns_of_a_semicolon_file(tmp_path, small):
+    path = tmp_path / "p.csv"
+    path.write_text("bin;sku\nA01-01;X\n")
+    with pytest.raises(PickListError, match=r"no column named 'location' \(found: bin, sku\)"):
+        load_picks(path, small)
+
+
+def test_lower_case_location_keeps_its_spelling(tmp_path, small):
+    path = tmp_path / "p.csv"
+    path.write_text("location\na03-10-l\n")
+    [pick] = load_picks(path, small)
+    assert (pick.location, pick.aisle, pick.bay) == ("a03-10-l", 3, 10)

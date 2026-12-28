@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import io
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -40,13 +41,24 @@ def make_pick(layout: Layout, location: str, line: int = 0, row: dict[str, str] 
     return Pick(location.strip(), aisle, bay, layout.aisle_x(aisle), layout.bay_y(bay), line, row or {})
 
 
+def _delimiter(text: str, column: str) -> str:
+    """The separator that gives the header row the wanted column, else the one that splits it most."""
+
+    def score(delimiter: str) -> tuple[bool, int]:
+        header = next(csv.reader(io.StringIO(text, newline=""), delimiter=delimiter), [])
+        return column in header, len(header)
+
+    return max(",;\t", key=score)  # the comma wins a tie
+
+
 def load_picks(path: str | Path, layout: Layout, column: str = "location") -> list[Pick]:
     """Read picks from a CSV file with a header row. Every bad line is reported, not just the first.
 
-    Rows where every cell is empty are skipped.
+    Fields may be separated by commas, semicolons or tabs. Rows where every cell is empty are skipped.
     """
     with open(path, newline="", encoding="utf-8-sig") as fh:
-        reader = csv.DictReader(fh)
+        text = fh.read()
+        reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=_delimiter(text, column))
         if reader.fieldnames is None:
             raise PickListError([f"{path}: file is empty"])
         if column not in reader.fieldnames:

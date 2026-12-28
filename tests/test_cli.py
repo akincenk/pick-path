@@ -87,3 +87,12 @@ def test_compare_prints_nothing_when_a_qty_is_not_a_number(tmp_path, examples, c
     out, err = capsys.readouterr()
     assert out == ""
     assert "is not a number of 0 or more" in err
+
+
+def test_one_pick_is_singular(tmp_path, examples, capsys):
+    picks = tmp_path / "one.csv"
+    picks.write_text("location\nA02-04\n")
+    for command in ("route", "compare"):
+        assert main([command, str(picks), "--layout", str(examples / "layout.toml")]) == 0
+        out = capsys.readouterr().out
+        assert "1 pick" in out and "1 picks" not in out

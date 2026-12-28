@@ -12,7 +12,7 @@ Small and mid-size warehouses and stockrooms that pick from shelving or racking 
 ## What it does
 
 - Reads a layout (number of aisles, bays per aisle, bay length, aisle spacing, depot position) from a small TOML file.
-- Reads a pick list from CSV. Location codes like `A03-12` (aisle 3, bay 12) by default; the format is a regular expression in the layout file. Every bad line is reported with its line number.
+- Reads a pick list from CSV. Location codes like `A03-12` or `a03-12` (aisle 3, bay 12) by default; the format is a regular expression in the layout file. Every bad line is reported with its line number.
 - Builds a route with one of eight strategies and prints it in walking order with the distance walked so far, or writes it as CSV.
 - Compares all strategies on one pick list.
 - Turns metres into minutes when you give a walking speed and, optionally, a time per pick line and per unit.
@@ -66,7 +66,7 @@ exact            126.0     best
 optimal          126.0     best
 ```
 
-The pick list needs a header row and a `location` column (`--column` for another name). Rows where every cell is empty (`,,,` at the end of a spreadsheet export) are skipped; a row with other values but no location is an error. Every other column is passed through to the output, so order numbers, SKUs and quantities stay with each line:
+The pick list needs a header row and a `location` column (`--column` for another name). Fields can be separated by commas, semicolons (Excel in many European locales) or tabs; the separator is read from the header row. Rows where every cell is empty (`,,,` at the end of a spreadsheet export) are skipped; a row with other values but no location is an error. Every other column is passed through to the output, so order numbers, SKUs and quantities stay with each line:
 
 ```csv
 order,location,sku,qty
@@ -82,7 +82,7 @@ bays_per_aisle = 20    # numbered 1.. from the front
 bay_length = 1.2       # metres along the aisle per bay
 aisle_spacing = 3.0    # metres between aisle centre lines
 depot_x = 0.0          # where routes start and end, on the front cross aisle (0 = aisle 1)
-# location_pattern = 'A?(?P<aisle>\d+)-(?P<bay>\d+)(?:-(?P<side>[LR]))?'
+# location_pattern = '(?i)A?(?P<aisle>\d+)-(?P<bay>\d+)(?:-(?P<side>[LR]))?'
 
 # Optional time estimate:
 # walk_speed = 1.0       # metres per second

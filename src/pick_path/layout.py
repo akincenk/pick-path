@@ -8,8 +8,9 @@ import tomllib
 from dataclasses import dataclass, fields
 from pathlib import Path
 
-# Matches A03-12, 3-12 and A03-12-L. The side (L or R) is accepted but does not change the distance.
-DEFAULT_PATTERN = r"A?(?P<aisle>\d+)-(?P<bay>\d+)(?:-(?P<side>[LR]))?"
+# Matches A03-12, 3-12 and A03-12-L, in upper or lower case.
+# The side (L or R) is accepted but does not change the distance.
+DEFAULT_PATTERN = r"(?i)A?(?P<aisle>\d+)-(?P<bay>\d+)(?:-(?P<side>[LR]))?"
 
 
 class LayoutError(ValueError):
