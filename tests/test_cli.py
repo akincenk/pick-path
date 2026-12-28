@@ -49,3 +49,41 @@ def test_errors_exit_2(tmp_path, examples, capsys):
     assert main(["route", str(bad), "--layout", str(examples / "layout.toml")]) == 2
     assert "aisle 99" in capsys.readouterr().err
     assert main(["route", str(bad), "--layout", str(tmp_path / "missing.toml")]) == 2
+
+
+def test_compare_prints_nothing_when_qty_column_is_missing(tmp_path, examples, capsys):
+    picks = tmp_path / "noqty.csv"
+    picks.write_text("location\nA02-04\n")
+    argv = [
+        "compare",
+        str(picks),
+        "--layout",
+        str(examples / "layout.toml"),
+        "--walk-speed",
+        "1",
+        "--unit-seconds",
+        "2",
+    ]
+    assert main(argv) == 2
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert "no column named 'qty'" in err
+
+
+def test_compare_prints_nothing_when_a_qty_is_not_a_number(tmp_path, examples, capsys):
+    picks = tmp_path / "badqty.csv"
+    picks.write_text("location,qty\nA02-04,three\n")
+    argv = [
+        "compare",
+        str(picks),
+        "--layout",
+        str(examples / "layout.toml"),
+        "--walk-speed",
+        "1",
+        "--unit-seconds",
+        "2",
+    ]
+    assert main(argv) == 2
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert "is not a number of 0 or more" in err
