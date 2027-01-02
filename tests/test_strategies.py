@@ -205,6 +205,7 @@ def test_optimal_matches_exact_with_separate_start_and_end(seed):
 
 
 def test_start_and_end_hand_computed():
+    layout = Layout(aisles=3, bays_per_aisle=10, aisle_spacing=3.0, start_x=0.0, end_x=6.0)
     picks = picks_of(layout, ["A01-02", "A02-05", "A03-09"])
     # from the right: across (6), up aisle 3 (10), across (3), down aisle 2 (10), across (3), in and out of
     # aisle 1 (3), across to the end (6); from the left it is 43 because aisle 3 is the one walked twice
