@@ -57,7 +57,10 @@ def load_picks(path: str | Path, layout: Layout, column: str = "location") -> li
     Fields may be separated by commas, semicolons or tabs. Rows where every cell is empty are skipped.
     """
     with open(path, newline="", encoding="utf-8-sig") as fh:
-        text = fh.read()
+        try:
+            text = fh.read()
+        except UnicodeDecodeError as exc:
+            raise PickListError([f"{path}: not a UTF-8 text file (in Excel, save it as 'CSV UTF-8')"]) from exc
         reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=_delimiter(text, column))
         if reader.fieldnames is None:
             raise PickListError([f"{path}: file is empty"])
