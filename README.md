@@ -66,7 +66,7 @@ exact            126.0     best
 optimal          126.0     best
 ```
 
-The pick list needs a header row and a `location` column (`--column` for another name). Fields can be separated by commas, semicolons (Excel in many European locales) or tabs; the separator is read from the header row. Rows where every cell is empty (`,,,` at the end of a spreadsheet export) are skipped; a row with other values but no location is an error. Every other column is passed through to the output, so order numbers, SKUs and quantities stay with each line:
+The pick list needs a header row and a `location` column (`--column` for another name). Fields can be separated by commas, semicolons (Excel in many European locales) or tabs; the separator is read from the header row. The file must be UTF-8 ("CSV UTF-8" in Excel's save dialog). Rows where every cell is empty (`,,,` at the end of a spreadsheet export) are skipped; a row with other values but no location is an error. Every other column is passed through to the output, so order numbers, SKUs and quantities stay with each line:
 
 ```csv
 order,location,sku,qty

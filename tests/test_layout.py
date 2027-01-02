@@ -30,6 +30,9 @@ def test_custom_pattern():
     [
         {"aisles": 0, "bays_per_aisle": 1},
         {"aisles": 1, "bays_per_aisle": 1, "bay_length": 0},
+        {"aisles": 1, "bays_per_aisle": 1, "bay_length": float("nan")},
+        {"aisles": 1, "bays_per_aisle": 1, "bay_length": float("inf")},
+        {"aisles": 1, "bays_per_aisle": 1, "aisle_spacing": float("nan")},
         {"aisles": 2, "bays_per_aisle": 1, "depot_x": 99},
         {"aisles": 2, "bays_per_aisle": 1, "start_x": -1},
         {"aisles": 2, "bays_per_aisle": 1, "end_x": 99},
@@ -71,3 +74,10 @@ def test_point_at_the_last_aisle_despite_rounding(key):
     assert layout.aisle_x(4) < 2.1
     with pytest.raises(LayoutError, match=f"{key} must be between 0 and 2.1"):
         Layout(aisles=4, bays_per_aisle=1, aisle_spacing=0.7, **{key: 2.11})
+
+
+def test_layout_that_is_not_utf8(tmp_path):
+    path = tmp_path / "layout.toml"
+    path.write_bytes(b"aisles = 2\nbays_per_aisle = 3 # all\xe9e\n")
+    with pytest.raises(LayoutError, match="not a UTF-8 text file"):
+        load_layout(path)

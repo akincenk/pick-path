@@ -108,3 +108,12 @@ def test_route_says_where_it_ends(tmp_path, examples, capsys):
     assert "ending at x = 6 m" in capsys.readouterr().out
     assert main(args(examples, "route")) == 0
     assert "back at the depot" in capsys.readouterr().out
+
+
+def test_pick_list_that_is_not_utf8(tmp_path, examples, capsys):
+    picks = tmp_path / "excel.csv"
+    for encoding in ("cp1252", "utf-16"):
+        picks.write_bytes("location,product\nA01-02,Caf\u00e9\n".encode(encoding))
+        assert main(["route", str(picks), "--layout", str(examples / "layout.toml")]) == 2
+        err = capsys.readouterr().err
+        assert "excel.csv: not a UTF-8 text file" in err and "CSV UTF-8" in err

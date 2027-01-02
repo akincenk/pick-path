@@ -46,7 +46,7 @@ class Layout:
     def __post_init__(self) -> None:
         if self.aisles < 1 or self.bays_per_aisle < 1:
             raise LayoutError("aisles and bays_per_aisle must be at least 1")
-        if self.bay_length <= 0 or self.aisle_spacing <= 0:
+        if not all(math.isfinite(m) and m > 0 for m in (self.bay_length, self.aisle_spacing)):
             raise LayoutError("bay_length and aisle_spacing must be greater than 0")
         last = self.aisle_x(self.aisles)
         for key in ("depot_x", "start_x", "end_x"):
@@ -119,6 +119,8 @@ def load_layout(path: str | Path) -> Layout:
             data = tomllib.load(fh)
     except tomllib.TOMLDecodeError as exc:
         raise LayoutError(f"{path}: {exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise LayoutError(f"{path}: not a UTF-8 text file") from exc
     known = {f.name for f in fields(Layout)}
     unknown = sorted(set(data) - known)
     if unknown:
