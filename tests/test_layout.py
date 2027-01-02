@@ -63,3 +63,11 @@ def test_load_errors(tmp_path, text, message):
     path.write_text(text)
     with pytest.raises(LayoutError, match=message):
         load_layout(path)
+
+
+@pytest.mark.parametrize("key", ["depot_x", "start_x", "end_x"])
+def test_point_at_the_last_aisle_despite_rounding(key):
+    layout = Layout(aisles=4, bays_per_aisle=1, aisle_spacing=0.7, **{key: 2.1})
+    assert layout.aisle_x(4) < 2.1
+    with pytest.raises(LayoutError, match=f"{key} must be between 0 and 2.1"):
+        Layout(aisles=4, bays_per_aisle=1, aisle_spacing=0.7, **{key: 2.11})

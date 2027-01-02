@@ -65,7 +65,8 @@ def _print_route(route: Route, layout: Layout, summary: str) -> None:
     for r in [header, *rows]:
         print("  ".join(cell.ljust(w) for cell, w in zip(r, widths, strict=True)).rstrip())
     end = layout.route_end_x
-    print(f"\n{summary}, " + ("back at the depot" if end == layout.route_start_x else f"ending at x = {end:g} m"))
+    at_depot = layout.route_start_x == end == layout.depot_x
+    print(f"\n{summary}, " + ("back at the depot" if at_depot else f"ending at x = {end:g} m"))
 
 
 def cmd_route(args: argparse.Namespace) -> int:

@@ -103,5 +103,8 @@ def test_route_says_where_it_ends(tmp_path, examples, capsys):
     layout.write_text("aisles = 8\nbays_per_aisle = 20\nstart_x = 0\nend_x = 21\n")
     assert main(["route", str(examples / "picks.csv"), "--layout", str(layout)]) == 0
     assert "ending at x = 21 m" in capsys.readouterr().out
+    layout.write_text("aisles = 8\nbays_per_aisle = 20\nstart_x = 6\nend_x = 6\n")
+    assert main(["route", str(examples / "picks.csv"), "--layout", str(layout)]) == 0
+    assert "ending at x = 6 m" in capsys.readouterr().out
     assert main(args(examples, "route")) == 0
     assert "back at the depot" in capsys.readouterr().out

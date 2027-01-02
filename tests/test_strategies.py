@@ -205,10 +205,10 @@ def test_optimal_matches_exact_with_separate_start_and_end(seed):
 
 
 def test_start_and_end_hand_computed():
-    # from aisle 1 to aisle 3: up aisle 1 (10), across (3), down aisle 2 (10), across (3), in and out of aisle 3 (17)
-    layout = Layout(aisles=3, bays_per_aisle=10, aisle_spacing=3.0, start_x=0.0, end_x=6.0)
     picks = picks_of(layout, ["A01-02", "A02-05", "A03-09"])
-    assert STRATEGIES["s-shape"](layout, picks).distance == 43
+    # from the right: across (6), up aisle 3 (10), across (3), down aisle 2 (10), across (3), in and out of
+    # aisle 1 (3), across to the end (6); from the left it is 43 because aisle 3 is the one walked twice
+    assert STRATEGIES["s-shape"](layout, picks).distance == 41
     # 1.5*2 + 3 + 4.5*2 + 3 + 8.5*2, nothing left to walk at the end
     assert STRATEGIES["return"](layout, picks).distance == 35
 
@@ -221,8 +221,12 @@ def test_aisle_order_follows_the_end_when_the_start_is_in_the_middle():
     assert [p.location for p in STRATEGIES["return"](mirrored, picks).picks] == ["A01-02", "A03-02", "A05-02"]
 
 
-def test_a_loop_starts_on_the_side_of_the_end():
-    # midpoint comes back to the first aisle, so with the end at aisle 1 it goes there first
-    layout = Layout(aisles=5, bays_per_aisle=10, aisle_spacing=3.0, start_x=7.0, end_x=0.0)
-    picks = picks_of(layout, ["A01-05", "A03-02", "A05-05"])
-    assert [p.location for p in STRATEGIES["midpoint"](layout, picks).picks] == ["A01-05", "A05-05", "A03-02"]
+@pytest.mark.parametrize("name", ["midpoint", "largest-gap"])
+def test_a_loop_with_nothing_at_the_front_starts_on_the_far_side(name):
+    # nothing to pick on the way back along the front, so the route leaves from the last aisle
+    layout = Layout(aisles=10, bays_per_aisle=10, aisle_spacing=3.0, start_x=15.0, end_x=0.0)
+    picks = picks_of(layout, ["A01-09", "A05-09", "A10-09"])
+    route = STRATEGIES[name](layout, picks)
+    assert [p.location for p in route.picks] == ["A10-09", "A05-09", "A01-09"]
+    # 12 across, up aisle 10 (10), 27 along the back with aisle 5 (3), down aisle 1 (10)
+    assert route.distance == 62

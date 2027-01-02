@@ -48,10 +48,12 @@ class Layout:
             raise LayoutError("aisles and bays_per_aisle must be at least 1")
         if self.bay_length <= 0 or self.aisle_spacing <= 0:
             raise LayoutError("bay_length and aisle_spacing must be greater than 0")
+        last = self.aisle_x(self.aisles)
         for key in ("depot_x", "start_x", "end_x"):
             x = getattr(self, key)
-            if x is not None and not 0 <= x <= self.aisle_x(self.aisles):
-                raise LayoutError(f"{key} must be between 0 and {self.aisle_x(self.aisles)} (the last aisle)")
+            # 3 * 0.7 is a little less than 2.1, so allow for rounding at the last aisle
+            if x is not None and not (0 <= x <= last or math.isclose(x, last)):
+                raise LayoutError(f"{key} must be between 0 and {last:g} (the last aisle)")
         if self.walk_speed is not None and not (math.isfinite(self.walk_speed) and self.walk_speed > 0):
             raise LayoutError("walk_speed must be greater than 0 (metres per second)")
         if not all(math.isfinite(s) and s >= 0 for s in (self.seconds_per_line, self.seconds_per_unit)):

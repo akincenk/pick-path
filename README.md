@@ -94,7 +94,7 @@ depot_x = 0.0          # where routes start and end, on the front cross aisle (0
 
 ### Separate start and end
 
-Pickers often take the list from a printer in one place and drop the cart at packing in another. Set `start_x`, `end_x` or both; the one you leave out is `depot_x`. All strategies respect them, and the distance includes the walk from the last pick to `end_x`. The four paper rules keep their rule inside the aisles and begin on the side that gives the shorter walk from the start and to the end.
+Pickers often take the list from a printer in one place and drop the cart at packing in another. Set `start_x`, `end_x` or both; the one you leave out is `depot_x`. All strategies respect them, and the distance includes the walk from the last pick to `end_x`. The first four strategies begin on the left or the right side, whichever makes the route shorter.
 
 `examples/dc-two-ends-layout.toml` is a 20-aisle floor with the printer at aisle 1 and packing at aisle 20:
 
