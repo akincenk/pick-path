@@ -8,27 +8,38 @@ multiple cross aisles", for the definitions used here.
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable
 
 from .layout import Layout
 from .picks import Pick
-from .routing import Route, Stop, depot
+from .routing import Route, Stop, route_end, route_start
 
 
-def _aisles(layout: Layout, picks: list[Pick]) -> list[list[Pick]]:
-    """Picks grouped by aisle, aisles in walking order starting from the side nearest the depot."""
+def _route(layout: Layout, picks: list[Pick], build: Callable[[list[list[Pick]]], Route]) -> Route:
+    """Group the picks by aisle and build the route starting from the side nearest the start.
+
+    When the route ends somewhere else than it starts, the other side is tried as well and the shorter one wins.
+    """
     groups: dict[float, list[Pick]] = defaultdict(list)
     for pick in picks:
         groups[pick.x].append(pick)
+    start, end = layout.route_start_x, layout.route_end_x
     xs = sorted(groups)
-    if abs(layout.depot_x - xs[-1]) < abs(layout.depot_x - xs[0]):
+    if abs(start - xs[-1]) < abs(start - xs[0]):
         xs.reverse()
-    return [sorted(groups[x], key=lambda p: p.y) for x in xs]
+    aisles = [sorted(groups[x], key=lambda p: p.y) for x in xs]
+    route = build(aisles)
+    if start != end:
+        other = build(aisles[::-1])
+        if other.distance < route.distance - 1e-9:
+            return other
+    return route
 
 
 class _Walk:
     def __init__(self, layout: Layout):
         self.length = layout.aisle_length
-        self.stops = [depot(layout)]
+        self.stops = [route_start(layout)]
 
     def to(self, x: float, y: float) -> None:
         self.stops.append(Stop(x, y))
@@ -55,54 +66,63 @@ class _Walk:
             self.to(picks[0].x, self.length)
 
     def finish(self, strategy: str, layout: Layout) -> Route:
-        end = depot(layout)
         if self.stops[-1].y != 0.0:  # pragma: no cover - every heuristic ends on the front cross aisle
             raise AssertionError("route must end on the front cross aisle")
-        self.stops.append(end)
+        self.stops.append(route_end(layout))
         return Route(strategy, self.stops)
 
 
 def s_shape(layout: Layout, picks: list[Pick]) -> Route:
     """Walk through every aisle that has a pick. With an odd number of aisles, the last one is a return trip."""
-    walk = _Walk(layout)
-    aisles = _aisles(layout, picks)
-    for i, aisle in enumerate(aisles):
-        upward = i % 2 == 0
-        if upward and i == len(aisles) - 1:
-            walk.dip_from_front(aisle)
-        else:
-            walk.traverse(aisle, upward)
-    return walk.finish("s-shape", layout)
+
+    def build(aisles: list[list[Pick]]) -> Route:
+        walk = _Walk(layout)
+        for i, aisle in enumerate(aisles):
+            upward = i % 2 == 0
+            if upward and i == len(aisles) - 1:
+                walk.dip_from_front(aisle)
+            else:
+                walk.traverse(aisle, upward)
+        return walk.finish("s-shape", layout)
+
+    return _route(layout, picks, build)
 
 
 def return_route(layout: Layout, picks: list[Pick]) -> Route:
     """Enter and leave every aisle from the front."""
-    walk = _Walk(layout)
-    for aisle in _aisles(layout, picks):
-        walk.dip_from_front(aisle)
-    return walk.finish("return", layout)
+
+    def build(aisles: list[list[Pick]]) -> Route:
+        walk = _Walk(layout)
+        for aisle in aisles:
+            walk.dip_from_front(aisle)
+        return walk.finish("return", layout)
+
+    return _route(layout, picks, build)
 
 
 def _split_route(name: str, layout: Layout, picks: list[Pick], split) -> Route:
     """Shared shape of midpoint and largest gap.
 
     Walk up the first aisle, along the back taking the back part of each middle aisle, down the last
-    aisle, then along the front taking the front part of each middle aisle on the way home.
+    aisle, then along the front taking the front part of each middle aisle on the way back.
     """
-    aisles = _aisles(layout, picks)
-    if len(aisles) == 1:
+    if len({p.x for p in picks}) == 1:
         route = return_route(layout, picks)
         route.strategy = name
         return route
-    walk = _Walk(layout)
-    middle = [split(aisle, layout.aisle_length) for aisle in aisles[1:-1]]
-    walk.traverse(aisles[0], upward=True)
-    for _, back in middle:
-        walk.dip_from_back(back)
-    walk.traverse(aisles[-1], upward=False)
-    for front, _ in reversed(middle):
-        walk.dip_from_front(front)
-    return walk.finish(name, layout)
+
+    def build(aisles: list[list[Pick]]) -> Route:
+        walk = _Walk(layout)
+        middle = [split(aisle, layout.aisle_length) for aisle in aisles[1:-1]]
+        walk.traverse(aisles[0], upward=True)
+        for _, back in middle:
+            walk.dip_from_back(back)
+        walk.traverse(aisles[-1], upward=False)
+        for front, _ in reversed(middle):
+            walk.dip_from_front(front)
+        return walk.finish(name, layout)
+
+    return _route(layout, picks, build)
 
 
 def _midpoint_split(aisle: list[Pick], length: float) -> tuple[list[Pick], list[Pick]]:

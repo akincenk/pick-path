@@ -31,6 +31,8 @@ def test_custom_pattern():
         {"aisles": 0, "bays_per_aisle": 1},
         {"aisles": 1, "bays_per_aisle": 1, "bay_length": 0},
         {"aisles": 2, "bays_per_aisle": 1, "depot_x": 99},
+        {"aisles": 2, "bays_per_aisle": 1, "start_x": -1},
+        {"aisles": 2, "bays_per_aisle": 1, "end_x": 99},
         {"aisles": 2, "bays_per_aisle": 1, "location_pattern": "("},
         {"aisles": 2, "bays_per_aisle": 1, "location_pattern": r"(?P<aisle>\d+)"},
     ],
@@ -51,6 +53,7 @@ def test_load_example(examples):
         ("aisles = 2\nbays_per_aisle = 3\ncolour = 'red'\n", "unknown keys colour"),
         ("aisles = 2.5\nbays_per_aisle = 3\n", "whole number"),
         ("aisles = 2\nbays_per_aisle = 3\nbay_length = 'long'\n", "must be a number"),
+        ("aisles = 2\nbays_per_aisle = 3\nstart_x = 'left'\n", "start_x must be a number"),
         ("aisles = 2\n", "bays_per_aisle"),
         ("aisles = \n", "Invalid"),
     ],
@@ -60,3 +63,11 @@ def test_load_errors(tmp_path, text, message):
     path.write_text(text)
     with pytest.raises(LayoutError, match=message):
         load_layout(path)
+
+
+@pytest.mark.parametrize("key", ["depot_x", "start_x", "end_x"])
+def test_point_at_the_last_aisle_despite_rounding(key):
+    layout = Layout(aisles=4, bays_per_aisle=1, aisle_spacing=0.7, **{key: 2.1})
+    assert layout.aisle_x(4) < 2.1
+    with pytest.raises(LayoutError, match=f"{key} must be between 0 and 2.1"):
+        Layout(aisles=4, bays_per_aisle=1, aisle_spacing=0.7, **{key: 2.11})

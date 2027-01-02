@@ -8,19 +8,22 @@ matters for the rest: whether the front and back corner of the current aisle hav
 odd number or an even number, and whether the two corners are already joined. That is a few
 dozen states per aisle, so the run time grows linearly with the number of aisles and picks.
 
-The depot gets a column of its own on the front cross aisle (or shares one with an aisle when it
-sits at the aisle's front). The tour is then read off the chosen edges with Hierholzer's algorithm.
+When the route ends somewhere else than it starts, those two points need an odd number of edge ends
+instead of an even one; each counts as having one edge end already, so the rest stays the same.
+
+The start and the end get a column of their own on the front cross aisle (or share one with an aisle
+when they sit at the aisle's front). The walk is then read off the chosen edges with Hierholzer's
+algorithm.
 """
 
 from __future__ import annotations
 
-import math
 from collections import defaultdict
 from dataclasses import dataclass
 
 from .layout import Layout
 from .picks import Pick
-from .routing import Route, Stop
+from .routing import Route, Stop, route_end, route_start
 
 # Degree classes of a corner: no edges, an odd number of edge ends, an even number (more than 0).
 ZERO, ODD, EVEN = 0, 1, 2
@@ -30,8 +33,9 @@ ZERO, ODD, EVEN = 0, 1, 2
 class _Column:
     x: float
     ys: tuple[float, ...]  # distinct pick positions in the aisle, front to back
-    is_aisle: bool  # False for the depot column between two aisles: no vertical walking there
-    needs_front: bool  # the depot is at this column's front corner
+    is_aisle: bool  # False for a start or end between two aisles: no vertical walking there
+    needs_front: bool  # the route starts or ends at this column's front corner
+    odd_front: bool  # it does only one of the two there, so the front corner needs an odd number of edge ends
 
 
 @dataclass(frozen=True)
@@ -46,17 +50,12 @@ def _columns(layout: Layout, picks: list[Pick]) -> list[_Column]:
     ys: dict[float, set[float]] = defaultdict(set)
     for pick in picks:
         ys[pick.x].add(pick.y)
-    columns = []
-    depot_done = False
-    for aisle in range(1, layout.aisles + 1):
-        x = layout.aisle_x(aisle)
-        if not depot_done and layout.depot_x < x and not math.isclose(layout.depot_x, x):
-            columns.append(_Column(layout.depot_x, (), False, True))
-            depot_done = True
-        at_depot = not depot_done and math.isclose(layout.depot_x, x)
-        depot_done = depot_done or at_depot
-        columns.append(_Column(x, tuple(sorted(ys.get(x, ()))), True, at_depot))
-    return columns
+    aisles = [layout.aisle_x(aisle) for aisle in range(1, layout.aisles + 1)]
+    start, end = layout.route_start_x, layout.route_end_x
+    return [
+        _Column(x, tuple(sorted(ys.get(x, ()))), x in aisles, x in (start, end), start != end and x in (start, end))
+        for x in sorted({*aisles, start, end})
+    ]
 
 
 def _vertical_options(col: _Column, length: float) -> list[tuple[str, float, int, int, bool]]:
@@ -90,19 +89,21 @@ def _step(
     front_edges: int,
     back_edges: int,
     vertical: tuple[str, float, int, int, bool],
-    depot_behind: bool,
+    needed_behind: bool,
+    odd_front: bool,
 ) -> _State | None:
     """Add cross-aisle edges to the next column and that column's aisle edges. None if no tour can follow.
 
-    ``depot_behind`` is set when the depot is at the front corner of the column just left behind.
+    ``needed_behind`` is set when the route starts or ends at the front corner of the column just left
+    behind, ``odd_front`` when it does one of the two (not both) at the front corner of the next column.
     """
     _, _, v_front, v_back, v_joined = vertical
     # The old corners get no more edges after this step, so their degree must be even now.
     if (state.front + front_edges) % 2 or (state.back + back_edges) % 2:
         return None
-    if depot_behind and state.front == ZERO and front_edges == 0:
+    if needed_behind and state.front == ZERO and front_edges == 0:
         return None
-    new_front = front_edges + v_front
+    new_front = front_edges + v_front + odd_front
     new_back = back_edges + v_back
     if state.closed:
         return state if new_front == new_back == 0 else None
@@ -148,12 +149,12 @@ def optimal(layout: Layout, picks: list[Pick]) -> Route:
     for col in columns:
         dx = 0.0 if prev is None else col.x - prev.x
         crossings = [(0, 0)] if prev is None else [(f, b) for f in range(3) for b in range(3)]
-        depot_behind = prev is not None and prev.needs_front
+        needed_behind = prev is not None and prev.needs_front
         nxt: dict[_State, tuple[float, _State | None, tuple]] = {}
         for state, (cost, _, _) in current.items():
             for front_edges, back_edges in crossings:
                 for vertical in _vertical_options(col, length):
-                    new = _step(state, front_edges, back_edges, vertical, depot_behind)
+                    new = _step(state, front_edges, back_edges, vertical, needed_behind, col.odd_front)
                     if new is None:
                         continue
                     total = cost + (front_edges + back_edges) * dx + vertical[1]
@@ -179,7 +180,7 @@ def optimal(layout: Layout, picks: list[Pick]) -> Route:
 
 
 def _walk(layout: Layout, picks: list[Pick], columns: list[_Column], choices: list[tuple]) -> Route:
-    """Turn the chosen edges into a walk from the depot that picks everything on the way."""
+    """Turn the chosen edges into a walk from the start to the end that picks everything on the way."""
     length = layout.aisle_length
     edges: list[tuple[tuple[float, float], tuple[float, float]]] = []
 
@@ -209,29 +210,32 @@ def _walk(layout: Layout, picks: list[Pick], columns: list[_Column], choices: li
             chain(col.x, [0.0, *col.ys[:cut]], 2)
             chain(col.x, [*col.ys[cut:], length], 2)
 
-    depot_col = next(c for c in columns if c.needs_front)
-    circuit = _euler(edges, (depot_col.x, 0.0))
+    start, end = route_start(layout), route_end(layout)
+    walk = _euler(edges, (start.x, start.y))
     at: dict[tuple[float, float], list[Pick]] = defaultdict(list)
     for pick in picks:
         at[(pick.x, pick.y)].append(pick)
-    stops = [Stop(layout.depot_x, 0.0)]
-    for point in circuit:
+    stops = [start]
+    for point in walk:
         stops.append(Stop(*point))
         stops.extend(Stop(point[0], point[1], pick) for pick in at.pop(point, []))
-    stops.append(Stop(layout.depot_x, 0.0))
+    stops.append(end)
     if at:  # pragma: no cover - the dynamic program only allows aisle walks that reach every pick
         raise AssertionError("optimal route missed a pick")
     return Route("optimal", stops)
 
 
 def _euler(edges: list[tuple[tuple[float, float], tuple[float, float]]], start: tuple[float, float]):
-    """Closed walk using every edge once (Hierholzer). Every point has an even degree."""
+    """Walk from ``start`` using every edge once (Hierholzer).
+
+    Every point has an even degree, or only ``start`` and the point where the walk ends have an odd one.
+    """
     adjacent: dict[tuple[float, float], list[int]] = defaultdict(list)
     for i, (a, b) in enumerate(edges):
         adjacent[a].append(i)
         adjacent[b].append(i)
     used = [False] * len(edges)
-    stack, circuit = [start], []
+    stack, walk = [start], []
     while stack:
         point = stack[-1]
         while adjacent[point] and used[adjacent[point][-1]]:
@@ -242,5 +246,5 @@ def _euler(edges: list[tuple[tuple[float, float], tuple[float, float]]], start: 
             a, b = edges[i]
             stack.append(b if a == point else a)
         else:
-            circuit.append(stack.pop())
-    return circuit[::-1]
+            walk.append(stack.pop())
+    return walk[::-1]

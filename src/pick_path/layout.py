@@ -24,7 +24,8 @@ class Layout:
     Aisles run front to back and are numbered from 1, left to right. Aisle 1 is at x = 0 and the
     next one ``aisle_spacing`` metres to the right. Bays are numbered from 1 at the front. The front
     cross aisle is at y = 0 and the back cross aisle at y = ``aisle_length``. The depot, where every
-    route starts and ends, sits on the front cross aisle at x = ``depot_x``.
+    route starts and ends, sits on the front cross aisle at x = ``depot_x``. Set ``start_x``,
+    ``end_x`` or both when routes start or end somewhere else on the front cross aisle.
 
     ``walk_speed`` (metres per second), ``seconds_per_line`` and ``seconds_per_unit`` turn a route
     into a time estimate. Without ``walk_speed`` no time is estimated.
@@ -39,14 +40,20 @@ class Layout:
     walk_speed: float | None = None
     seconds_per_line: float = 0.0
     seconds_per_unit: float = 0.0
+    start_x: float | None = None
+    end_x: float | None = None
 
     def __post_init__(self) -> None:
         if self.aisles < 1 or self.bays_per_aisle < 1:
             raise LayoutError("aisles and bays_per_aisle must be at least 1")
         if self.bay_length <= 0 or self.aisle_spacing <= 0:
             raise LayoutError("bay_length and aisle_spacing must be greater than 0")
-        if not 0 <= self.depot_x <= self.aisle_x(self.aisles):
-            raise LayoutError(f"depot_x must be between 0 and {self.aisle_x(self.aisles)} (the last aisle)")
+        last = self.aisle_x(self.aisles)
+        for key in ("depot_x", "start_x", "end_x"):
+            x = getattr(self, key)
+            # 3 * 0.7 is a little less than 2.1, so allow for rounding at the last aisle
+            if x is not None and not (0 <= x <= last or math.isclose(x, last)):
+                raise LayoutError(f"{key} must be between 0 and {last:g} (the last aisle)")
         if self.walk_speed is not None and not (math.isfinite(self.walk_speed) and self.walk_speed > 0):
             raise LayoutError("walk_speed must be greater than 0 (metres per second)")
         if not all(math.isfinite(s) and s >= 0 for s in (self.seconds_per_line, self.seconds_per_unit)):
@@ -63,6 +70,14 @@ class Layout:
     @property
     def aisle_length(self) -> float:
         return self.bays_per_aisle * self.bay_length
+
+    @property
+    def route_start_x(self) -> float:
+        return self.depot_x if self.start_x is None else self.start_x
+
+    @property
+    def route_end_x(self) -> float:
+        return self.depot_x if self.end_x is None else self.end_x
 
     def aisle_x(self, aisle: int) -> float:
         return (aisle - 1) * self.aisle_spacing
@@ -85,7 +100,16 @@ class Layout:
 
 
 _INT_FIELDS = {"aisles", "bays_per_aisle"}
-_FLOAT_FIELDS = {"bay_length", "aisle_spacing", "depot_x", "walk_speed", "seconds_per_line", "seconds_per_unit"}
+_FLOAT_FIELDS = {
+    "bay_length",
+    "aisle_spacing",
+    "depot_x",
+    "start_x",
+    "end_x",
+    "walk_speed",
+    "seconds_per_line",
+    "seconds_per_unit",
+}
 
 
 def load_layout(path: str | Path) -> Layout:
