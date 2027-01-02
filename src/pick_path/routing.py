@@ -36,7 +36,7 @@ class Route:
         return [s.pick for s in self.stops if s.pick is not None]
 
     def visits(self) -> list[tuple[Pick, float]]:
-        """Each pick with the distance walked from the depot when it is reached."""
+        """Each pick with the distance walked from the start when it is reached."""
         walked = 0.0
         out: list[tuple[Pick, float]] = []
         for prev, stop in zip(self.stops, self.stops[1:], strict=False):
@@ -46,8 +46,12 @@ class Route:
         return out
 
 
-def depot(layout: Layout) -> Stop:
-    return Stop(layout.depot_x, 0.0)
+def route_start(layout: Layout) -> Stop:
+    return Stop(layout.route_start_x, 0.0)
+
+
+def route_end(layout: Layout) -> Stop:
+    return Stop(layout.route_end_x, 0.0)
 
 
 def distance(a: Stop | Pick, b: Stop | Pick, aisle_length: float) -> float:
@@ -73,12 +77,11 @@ def path(a: Stop, b: Stop, aisle_length: float) -> list[Stop]:
 
 
 def route_from_sequence(strategy: str, layout: Layout, picks: list[Pick]) -> Route:
-    """Walk from the depot to each pick in the given order and back."""
-    start = depot(layout)
-    stops = [start]
+    """Walk from the start to each pick in the given order and on to the end."""
+    stops = [route_start(layout)]
     for pick in picks:
         stops.extend(path(stops[-1], Stop(pick.x, pick.y, pick), layout.aisle_length))
-    stops.extend(path(stops[-1], start, layout.aisle_length))
+    stops.extend(path(stops[-1], route_end(layout), layout.aisle_length))
     return Route(strategy, stops)
 
 

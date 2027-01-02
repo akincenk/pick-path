@@ -56,7 +56,7 @@ def _write_route(route: Route, out) -> None:
         writer.writerow([step, pick.location, f"{walked:.1f}", *(pick.row.get(k, "") for k in extra)])
 
 
-def _print_route(route: Route, summary: str) -> None:
+def _print_route(route: Route, layout: Layout, summary: str) -> None:
     visits = route.visits()
     extra = [k for k in visits[0][0].row if k != "location"]
     header = ["#", "location", "walked m", *extra]
@@ -64,7 +64,8 @@ def _print_route(route: Route, summary: str) -> None:
     widths = [max(len(r[c]) for r in [header, *rows]) for c in range(len(header))]
     for r in [header, *rows]:
         print("  ".join(cell.ljust(w) for cell, w in zip(r, widths, strict=True)).rstrip())
-    print(f"\n{summary}, back at the depot")
+    end = layout.route_end_x
+    print(f"\n{summary}, " + ("back at the depot" if end == layout.route_start_x else f"ending at x = {end:g} m"))
 
 
 def cmd_route(args: argparse.Namespace) -> int:
@@ -76,7 +77,7 @@ def cmd_route(args: argparse.Namespace) -> int:
             _write_route(route, fh)
         print(f"{summary}, written to {args.output}")
     else:
-        _print_route(route, summary)
+        _print_route(route, layout, summary)
     return 0
 
 

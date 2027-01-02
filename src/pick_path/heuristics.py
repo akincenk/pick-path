@@ -7,20 +7,34 @@ multiple cross aisles", for the definitions used here.
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 
 from .layout import Layout
 from .picks import Pick
-from .routing import Route, Stop, depot
+from .routing import Route, Stop, route_end, route_start
 
 
-def _aisles(layout: Layout, picks: list[Pick]) -> list[list[Pick]]:
-    """Picks grouped by aisle, aisles in walking order starting from the side nearest the depot."""
+def _aisles(layout: Layout, picks: list[Pick], loop: bool = False) -> list[list[Pick]]:
+    """Picks grouped by aisle, aisles in walking order.
+
+    Starts on the side that makes the walk from the start and to the end shorter, or on the side nearest
+    the start when that makes no difference. A ``loop`` comes back to the first aisle, otherwise the
+    route leaves from the last one.
+    """
     groups: dict[float, list[Pick]] = defaultdict(list)
     for pick in picks:
         groups[pick.x].append(pick)
     xs = sorted(groups)
-    if abs(layout.depot_x - xs[-1]) < abs(layout.depot_x - xs[0]):
+    start, end = layout.route_start_x, layout.route_end_x
+
+    def outside(first: float, last: float) -> float:
+        return abs(start - first) + abs((first if loop else last) - end)
+
+    left, right = outside(xs[0], xs[-1]), outside(xs[-1], xs[0])
+    if math.isclose(left, right, abs_tol=1e-9):
+        left, right = abs(start - xs[0]), abs(start - xs[-1])
+    if right < left:
         xs.reverse()
     return [sorted(groups[x], key=lambda p: p.y) for x in xs]
 
@@ -28,7 +42,7 @@ def _aisles(layout: Layout, picks: list[Pick]) -> list[list[Pick]]:
 class _Walk:
     def __init__(self, layout: Layout):
         self.length = layout.aisle_length
-        self.stops = [depot(layout)]
+        self.stops = [route_start(layout)]
 
     def to(self, x: float, y: float) -> None:
         self.stops.append(Stop(x, y))
@@ -55,10 +69,9 @@ class _Walk:
             self.to(picks[0].x, self.length)
 
     def finish(self, strategy: str, layout: Layout) -> Route:
-        end = depot(layout)
         if self.stops[-1].y != 0.0:  # pragma: no cover - every heuristic ends on the front cross aisle
             raise AssertionError("route must end on the front cross aisle")
-        self.stops.append(end)
+        self.stops.append(route_end(layout))
         return Route(strategy, self.stops)
 
 
@@ -87,9 +100,9 @@ def _split_route(name: str, layout: Layout, picks: list[Pick], split) -> Route:
     """Shared shape of midpoint and largest gap.
 
     Walk up the first aisle, along the back taking the back part of each middle aisle, down the last
-    aisle, then along the front taking the front part of each middle aisle on the way home.
+    aisle, then along the front taking the front part of each middle aisle on the way back.
     """
-    aisles = _aisles(layout, picks)
+    aisles = _aisles(layout, picks, loop=len({p.x for p in picks}) > 2)
     if len(aisles) == 1:
         route = return_route(layout, picks)
         route.strategy = name

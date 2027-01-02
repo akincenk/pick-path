@@ -1,0 +1,8 @@
+# The same made-up floor as dc-layout.toml, but the pick lists are printed at the left end (aisle 1)
+# and the picked cart goes to packing at the right end (aisle 20).
+aisles = 20
+bays_per_aisle = 30
+bay_length = 1.4
+aisle_spacing = 3.2
+start_x = 0.0
+end_x = 60.8

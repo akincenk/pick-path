@@ -2,7 +2,7 @@
 
 Planned work after the first version, roughly in order. Estimates are for one person and include tests and docs. Each item has a GitHub issue. Total: about 31 hours.
 
-Done: #1 optimal routes, #5 time estimate.
+Done: #1 optimal routes, #5 time estimate, #6 separate start and end points.
 
 ## 1. Optimal routes for any list size (6 h), done
 
@@ -24,7 +24,7 @@ Pick several small orders in one trip. Read an `order` column, a cart capacity (
 
 Turn metres into minutes: walking speed, a fixed time per pick line and per unit, set in the layout file or on the command line. Show both in `route` and `compare`.
 
-## 6. Separate start and end points (1.5 h)
+## 6. Separate start and end points (1.5 h), done
 
 Pickers often start at the pick-list printer and finish at packing. Add `start_x` and `end_x` (both on the front cross aisle) and make every strategy and the solvers respect them.
 
